@@ -559,10 +559,10 @@ postcss@^8.4.38:
     picocolors "^1.0.0"
     source-map-js "^1.2.0"
 
-pst-parser@^0.0.7:
-  version "0.0.7"
-  resolved "https://registry.yarnpkg.com/pst-parser/-/pst-parser-0.0.7.tgz#1c6059e04f8e47f08ad877cd30c8b38f4a021058"
-  integrity sha512-mm4cUpuL/+1v1FS2K+dAcFsrRq44HcDmaYtrBpznNKX4tBZq8ArHBW0cOAwcRCpTygXlA1ipHuo8SZzmiXFryw==
+pst-parser@^0.0.8:
+  version "0.0.8"
+  resolved "https://registry.yarnpkg.com/pst-parser/-/pst-parser-0.0.8.tgz#2575e1b8e5d6a92494e3e15377a5598228890615"
+  integrity sha512-9QvnUAc+DvhqTfDL5c2tsQweviNEtIm7K/ewvb55mzcc7jjTHY3nn7LQrXW5cUCix+GOqJr/bQ8fag3sdNj5ew==
 
 react-dom@^18.2.0:
   version "18.2.0"
