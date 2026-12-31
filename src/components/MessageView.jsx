@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSavedState } from '../hooks/useSavedState';
 import { AttachmentView } from './AttachmentView';
 import { ValueView } from "./ValueView";
+import { ContactView } from "./ContactView";
 import { decompressLzFuRtf, isLzFuCompressedRtf } from "../util/decompressLzFuRtf";
 import { rtfToHtml } from "../util/rtfToHtml";
 
@@ -12,6 +13,16 @@ const RECIPIENT_TYPE = {
   0x02: "CC",
   0x03: "Bcc"
 };
+
+const CONTACT_PROPERTY_MARKERS = [
+  "givenName",
+  "surname",
+  "contactVersion",
+  "email1EmailAddress",
+  "businessAddress",
+  "homeAddress",
+  "otherAddress"
+];
 
 /**
  *
@@ -30,6 +41,13 @@ export function MessageView({ message }) {
   }, [message]);
 
   const props = message.getAllProperties();
+  const isContact = (
+    typeof props.messageClass === "string" &&
+    /^IPM\.Contact(?:\.|$)/i.test(props.messageClass)
+  ) || CONTACT_PROPERTY_MARKERS.some(key => (
+    props[key] !== undefined ||
+    props[key[0].toUpperCase() + key.slice(1)] !== undefined
+  ));
   const bodyHTML = message.bodyHTML;
   const hasHtmlBody = typeof bodyHTML === "string";
   const rtfCompressed = props.rtfCompressed;
@@ -38,8 +56,13 @@ export function MessageView({ message }) {
     (mode === "html" || mode === "html-source") && !hasHtmlBody
   ) || (
     (mode === "rtf" || mode === "rtf-source") && !hasRtfBody
+  ) || (
+    (mode === "contact" && !isContact) ||
+    (isContact && mode !== "contact" && mode !== "props" && mode !== "attach" && mode !== "plain")
   );
-  const visibleMode = modeUnavailable ? "plain" : mode;
+  const visibleMode = modeUnavailable
+    ? (isContact ? "contact" : "plain")
+    : isContact && mode === "plain" ? "contact" : mode;
   const rtfResult = useMemo(() => {
     if (!hasRtfBody) return { body: null, html: null, error: null };
 
@@ -58,7 +81,8 @@ export function MessageView({ message }) {
   return (
     <div className="MessageView" ref={containerRef}>
       <select value={visibleMode} onChange={e => setMode(e.target.value)}>
-        <option value="plain">Plain</option>
+        {!isContact && <option value="plain">Plain</option>}
+        {isContact && <option value="contact">Contact</option>}
         {hasHtmlBody && <option value="html">HTML</option>}
         {hasHtmlBody && <option value="html-source">HTML (source)</option>}
         {hasRtfBody && <option value="rtf">RTF</option>}
@@ -67,12 +91,17 @@ export function MessageView({ message }) {
         <option value="attach">Attachments</option>
       </select>
       <h3>{message.subject}</h3>
-      <p style={{ margin: 0 }}>From: {props.senderName}</p>
-      <ul style={{margin:0,padding:0,listStyle:"none"}}>
-        {
-          message.getAllRecipients().map((recipient, i) => <li key={i}>{RECIPIENT_TYPE[recipient.recipientType]}: {recipient.displayName}</li>)
-        }
-      </ul>
+      {!isContact && <>
+        <p style={{ margin: 0 }}>From: {props.senderName}</p>
+        <ul style={{margin:0,padding:0,listStyle:"none"}}>
+          {
+            message.getAllRecipients().map((recipient, i) => <li key={i}>{RECIPIENT_TYPE[recipient.recipientType]}: {recipient.displayName}</li>)
+          }
+        </ul>
+      </>}
+      {visibleMode === "contact" &&
+        <ContactView properties={props} />
+      }
       {visibleMode === "plain" &&
         <div style={{wordBreak:"break-word"}}>
           <p style={{ margin: 0, fontFamily: "monospace", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{message.body}</p>
