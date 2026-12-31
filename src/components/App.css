@@ -42,6 +42,37 @@
     padding: 0.5em;
 }
 
+.AppointmentView section {
+    margin: 1em 0;
+}
+
+.AppointmentView h4 {
+    margin: 0 0 0.5em;
+    padding-bottom: 0.25em;
+    border-bottom: 1px solid #888;
+}
+
+.AppointmentView dl {
+    display: grid;
+    grid-template-columns: minmax(8em, 12em) minmax(0, 1fr);
+    gap: 0.35em 1em;
+    margin: 0;
+}
+
+.AppointmentView dt {
+    font-weight: bold;
+}
+
+.AppointmentView dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.AppointmentView ul {
+    padding-left: 1.5em;
+}
+
 button {
     padding: 0.5em;
 }

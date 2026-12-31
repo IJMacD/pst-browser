@@ -162,6 +162,7 @@ export function OpenFilePage ({ onChange, fileHistory }) {
                         <span>Default Message View</span>
                         <select value={defaultView} onChange={e => setDefaultView(e.target.value)}>
                             <option value="plain">Plain</option>
+                            <option value="appointment">Appointment</option>
                             <option value="html">HTML</option>
                             <option value="html-source">HTML (source)</option>
                             <option value="rtf">RTF</option>

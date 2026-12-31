@@ -3,6 +3,7 @@ import { useSavedState } from '../hooks/useSavedState';
 import { AttachmentView } from './AttachmentView';
 import { ValueView } from "./ValueView";
 import { ContactView } from "./ContactView";
+import { AppointmentView } from "./AppointmentView";
 import { decompressLzFuRtf, isLzFuCompressedRtf } from "../util/decompressLzFuRtf";
 import { rtfToHtml } from "../util/rtfToHtml";
 
@@ -31,7 +32,7 @@ const CONTACT_PROPERTY_MARKERS = [
  * @returns
  */
 export function MessageView({ message }) {
-  const [mode, setMode] = useSavedState(KEY_DEFAULT_VIEW, "plain");
+  const [mode, setMode] = useSavedState(KEY_DEFAULT_VIEW, "auto");
   const [ iframeHeight, setIframeHeight ] = useState(800);
   /** @type {import('react').MutableRefObject<HTMLDivElement?>} */
   const containerRef = useRef(null);
@@ -48,6 +49,10 @@ export function MessageView({ message }) {
     props[key] !== undefined ||
     props[key[0].toUpperCase() + key.slice(1)] !== undefined
   ));
+  const isAppointment = (
+    typeof props.messageClass === "string" &&
+    /^IPM\.Appointment(?:\.|$)/i.test(props.messageClass)
+  );
   const bodyHTML = message.bodyHTML;
   const hasHtmlBody = typeof bodyHTML === "string";
   const rtfCompressed = props.rtfCompressed;
@@ -58,11 +63,12 @@ export function MessageView({ message }) {
     (mode === "rtf" || mode === "rtf-source") && !hasRtfBody
   ) || (
     (mode === "contact" && !isContact) ||
-    (isContact && mode !== "contact" && mode !== "props" && mode !== "attach" && mode !== "plain")
+    ((mode === "appointment" || mode === "appointment-plain") && !isAppointment)
   );
-  const visibleMode = modeUnavailable
-    ? (isContact ? "contact" : "plain")
-    : isContact && mode === "plain" ? "contact" : mode;
+  const defaultMode = isContact ? "contact" : isAppointment ? "appointment" : "plain";
+  const visibleMode = mode === "auto" || modeUnavailable || ((isContact || isAppointment) && mode === "plain")
+    ? defaultMode
+    : mode;
   const rtfResult = useMemo(() => {
     if (!hasRtfBody) return { body: null, html: null, error: null };
 
@@ -81,8 +87,9 @@ export function MessageView({ message }) {
   return (
     <div className="MessageView" ref={containerRef}>
       <select value={visibleMode} onChange={e => setMode(e.target.value)}>
-        {!isContact && <option value="plain">Plain</option>}
+        {!isContact && <option value={isAppointment ? "appointment-plain" : "plain"}>Plain</option>}
         {isContact && <option value="contact">Contact</option>}
+        {isAppointment && <option value="appointment">Appointment</option>}
         {hasHtmlBody && <option value="html">HTML</option>}
         {hasHtmlBody && <option value="html-source">HTML (source)</option>}
         {hasRtfBody && <option value="rtf">RTF</option>}
@@ -91,7 +98,7 @@ export function MessageView({ message }) {
         <option value="attach">Attachments</option>
       </select>
       <h3>{message.subject}</h3>
-      {!isContact && <>
+      {!isContact && !isAppointment && <>
         <p style={{ margin: 0 }}>From: {props.senderName}</p>
         <ul style={{margin:0,padding:0,listStyle:"none"}}>
           {
@@ -102,7 +109,17 @@ export function MessageView({ message }) {
       {visibleMode === "contact" &&
         <ContactView properties={props} />
       }
-      {visibleMode === "plain" &&
+      {visibleMode === "appointment" &&
+        <AppointmentView
+          message={message}
+          properties={props}
+          descriptionHtml={bodyHTML || rtfResult.html}
+          descriptionError={rtfResult.error}
+          descriptionHeight={iframeHeight}
+          onDescriptionLoad={e => setIframeHeight(e.currentTarget.contentDocument?.documentElement.scrollHeight || 800)}
+        />
+      }
+      {(visibleMode === "plain" || visibleMode === "appointment-plain") &&
         <div style={{wordBreak:"break-word"}}>
           <p style={{ margin: 0, fontFamily: "monospace", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{message.body}</p>
         </div>}
