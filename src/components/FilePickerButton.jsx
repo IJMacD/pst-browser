@@ -8,19 +8,29 @@ import React from "react";
  *
  * @param {object} props
  * @param {(file: (File|SavedFile)?) => void} props.onChange
+ * @param {(error: Error) => void} props.onError
  * @returns
  */
-export function FilePickerButton({ onChange }) {
-    if (window.showOpenFilePicker) {
+export function FilePickerButton({ onChange, onError }) {
+    const [useFileInput, setUseFileInput] = React.useState(!window.showOpenFilePicker);
+
+    if (window.showOpenFilePicker && !useFileInput) {
         return (
             <button
                 className="OpenFilePage-Button"
                 onClick={async () => {
-                    /** @type {FileSystemFileHandle[]} */
-                    const [handle] = await window.showOpenFilePicker({ types: [{ description: "PST Files", accept: { "application/octet": [".pst"] } }] });
-                    const file = await handle.getFile();
-                    const { name, size } = file;
-                    onChange({ handle, name, size, lastOpenDate: new Date() });
+                    try {
+                        /** @type {FileSystemFileHandle[]} */
+                        const [handle] = await window.showOpenFilePicker({ types: [{ description: "PST Files", accept: { "application/octet": [".pst"] } }] });
+                        const file = await handle.getFile();
+                        const { name, size } = file;
+                        onChange({ handle, name, size, lastOpenDate: new Date() });
+                    }
+                    catch (error) {
+                        if (error instanceof DOMException && error.name === "AbortError") return;
+                        setUseFileInput(true);
+                        onError(error instanceof Error ? error : new Error("Unable to open the selected file."));
+                    }
                 }}
             >
                 <span>📂</span>
@@ -31,10 +41,10 @@ export function FilePickerButton({ onChange }) {
 
     return (
         <label
-            className="OpenFilePage-Button"
+            className="OpenFilePage-Button OpenFilePage-Button--Fallback"
         >
-            <span>📂</span>
-            Open File
+            <span>📄</span>
+            Choose File
             <input
                 type="file"
                 className="visually-hidden"

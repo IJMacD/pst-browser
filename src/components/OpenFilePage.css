@@ -67,6 +67,17 @@
 .OpenFilePage-Button:hover {
     background-color: rgba(255,255,255,0.1);
 }
+
+.OpenFilePage-Button--Fallback {
+    border-color: #ffb4ab;
+    background-color: rgba(255,180,171,0.12);
+}
+
+.OpenFilePage-Error {
+    color: #ffb4ab;
+    max-width: 36em;
+}
+
 .OpenFilePage-Button:focus-within {
     outline: 2px solid white;
 }

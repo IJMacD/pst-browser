@@ -22,6 +22,7 @@ export function OpenFilePage ({ onChange, fileHistory }) {
     const [ page, setPage ] = useState("open");
     const [ defaultView, setDefaultView ] = useSavedState(KEY_DEFAULT_VIEW, "plain");
     const [ isDragging, setIsDragging ] = useState(false);
+    const [ fileError, setFileError ] = useState(false);
 
     const [ olderFileHistory, saveFileHistory, deleteFileHistory ] = useOlderFileHistory();
 
@@ -56,7 +57,7 @@ export function OpenFilePage ({ onChange, fileHistory }) {
             // @ts-ignore
             e.dataTransfer.items[0].getAsFileSystemHandle().then(handle => {
                 handleOpen({ handle, name, size, lastOpenDate: new Date() });
-            });
+            }).catch(showFileError);
         }
     }
 
@@ -67,23 +68,39 @@ export function OpenFilePage ({ onChange, fileHistory }) {
      * @param {File|SavedFile|null} fileOrSavedFile
      */
     async function handleOpen (fileOrSavedFile) {
-        if (fileOrSavedFile instanceof File) {
-            onChange(fileOrSavedFile);
-        }
-        else if (fileOrSavedFile) {
-            // @ts-ignore
-            const permission = await fileOrSavedFile.handle.requestPermission();
-            if (permission === "granted") {
-                const file = await fileOrSavedFile.handle.getFile();
-                onChange(file);
-                const { size } = file;
-                // Update size (if necessary) and last opened date
-                saveFileHistory({ ...fileOrSavedFile, size, lastOpenDate: new Date() });
+        setFileError(false);
+        try {
+            if (fileOrSavedFile instanceof File) {
+                onChange(fileOrSavedFile);
+            }
+            else if (fileOrSavedFile) {
+                // @ts-ignore
+                const permission = await fileOrSavedFile.handle.requestPermission();
+                if (permission === "granted") {
+                    const file = await fileOrSavedFile.handle.getFile();
+                    onChange(file);
+                    const { size } = file;
+                    // Update size (if necessary) and last opened date
+                    saveFileHistory({ ...fileOrSavedFile, size, lastOpenDate: new Date() });
+                }
+                else {
+                    showFileError();
+                }
+            }
+            else {
+                onChange(null);
             }
         }
-        else {
-            onChange(null);
+        catch (error) {
+            showFileError(error);
         }
+    }
+
+    /** @param {unknown} [error] */
+    function showFileError (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        console.error("Unable to open PST file", error);
+        setFileError(true);
     }
 
     return (
@@ -106,7 +123,8 @@ export function OpenFilePage ({ onChange, fileHistory }) {
                 <div className="OpenFilePage-Main">
                     <h1>PST File Browser</h1>
                     <p>Choose a <code>.pst</code> file on your computer to get started.</p>
-                    <FilePickerButton onChange={handleOpen} />
+                    <FilePickerButton onChange={handleOpen} onError={showFileError} />
+                    {fileError && <p className="OpenFilePage-Error" role="alert">PST Browser couldn't read the selected file. Try again with the highlighted Choose File button.</p>}
                     <h2>Recent Files</h2>
                     <ol className="OpenFilePage-RecentList">
                         {
