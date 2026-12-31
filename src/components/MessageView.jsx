@@ -1,7 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSavedState } from '../hooks/useSavedState';
 import { AttachmentView } from './AttachmentView';
 import { ValueView } from "./ValueView";
+import { decompressLzFuRtf, isLzFuCompressedRtf } from "../util/decompressLzFuRtf";
+import { rtfToHtml } from "../util/rtfToHtml";
 
 const KEY_DEFAULT_VIEW = "pst-browser.messagePreview.defaultView";
 
@@ -30,9 +32,28 @@ export function MessageView({ message }) {
   const props = message.getAllProperties();
   const bodyHTML = message.bodyHTML;
   const hasHtmlBody = typeof bodyHTML === "string";
-  const visibleMode = hasHtmlBody || (mode !== "html" && mode !== "html-source")
-    ? mode
-    : "plain";
+  const rtfCompressed = props.rtfCompressed;
+  const hasRtfBody = isLzFuCompressedRtf(rtfCompressed);
+  const modeUnavailable = (
+    (mode === "html" || mode === "html-source") && !hasHtmlBody
+  ) || (
+    (mode === "rtf" || mode === "rtf-source") && !hasRtfBody
+  );
+  const visibleMode = modeUnavailable ? "plain" : mode;
+  const rtfResult = useMemo(() => {
+    if (!hasRtfBody) return { body: null, html: null, error: null };
+
+    try {
+      const body = decompressLzFuRtf(rtfCompressed);
+      return { body, html: rtfToHtml(body), error: null };
+    } catch (error) {
+      return {
+        body: null,
+        html: null,
+        error: error instanceof Error ? error.message : String(error)
+      };
+    }
+  }, [hasRtfBody, rtfCompressed]);
 
   return (
     <div className="MessageView" ref={containerRef}>
@@ -40,6 +61,8 @@ export function MessageView({ message }) {
         <option value="plain">Plain</option>
         {hasHtmlBody && <option value="html">HTML</option>}
         {hasHtmlBody && <option value="html-source">HTML (source)</option>}
+        {hasRtfBody && <option value="rtf">RTF</option>}
+        {hasRtfBody && <option value="rtf-source">RTF (source)</option>}
         <option value="props">Properties</option>
         <option value="attach">Attachments</option>
       </select>
@@ -65,6 +88,23 @@ export function MessageView({ message }) {
       {visibleMode === "html-source" &&
         <div style={{wordBreak:"break-word"}}>
           <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}><code>{bodyHTML}</code></pre>
+        </div>
+      }
+      {visibleMode === "rtf" &&
+        (rtfResult.error
+          ? <p role="alert">Unable to render RTF: {rtfResult.error}</p>
+          : <iframe
+              srcDoc={rtfResult.html}
+              style={{ width: "100%", height: iframeHeight, border: "none", background: "white", marginTop: "1em" }}
+              title="RTF Message Preview"
+              onLoad={e => setIframeHeight(e.currentTarget.contentDocument?.documentElement.scrollHeight || 800)}
+              sandbox="allow-popups"
+            />)}
+      {visibleMode === "rtf-source" &&
+        <div style={{wordBreak:"break-word"}}>
+          {rtfResult.error
+            ? <p role="alert">Unable to decompress RTF: {rtfResult.error}</p>
+            : <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}><code>{rtfResult.body}</code></pre>}
         </div>
       }
       {visibleMode === "props" &&

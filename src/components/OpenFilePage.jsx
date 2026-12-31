@@ -164,6 +164,8 @@ export function OpenFilePage ({ onChange, fileHistory }) {
                             <option value="plain">Plain</option>
                             <option value="html">HTML</option>
                             <option value="html-source">HTML (source)</option>
+                            <option value="rtf">RTF</option>
+                            <option value="rtf-source">RTF (source)</option>
                             <option value="props">Properties</option>
                         </select>
                     </label>
@@ -208,4 +210,3 @@ function RecentFileListItem ({ file, onClick, onDelete }) {
         </li>
     );
 }
-
