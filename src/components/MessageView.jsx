@@ -28,13 +28,18 @@ export function MessageView({ message }) {
   }, [message]);
 
   const props = message.getAllProperties();
+  const bodyHTML = message.bodyHTML;
+  const hasHtmlBody = typeof bodyHTML === "string";
+  const visibleMode = hasHtmlBody || (mode !== "html" && mode !== "html-source")
+    ? mode
+    : "plain";
 
   return (
     <div className="MessageView" ref={containerRef}>
-      <select value={mode} onChange={e => setMode(e.target.value)}>
+      <select value={visibleMode} onChange={e => setMode(e.target.value)}>
         <option value="plain">Plain</option>
-        <option value="html">HTML</option>
-        <option value="html-source">HTML (source)</option>
+        {hasHtmlBody && <option value="html">HTML</option>}
+        {hasHtmlBody && <option value="html-source">HTML (source)</option>}
         <option value="props">Properties</option>
         <option value="attach">Attachments</option>
       </select>
@@ -45,24 +50,24 @@ export function MessageView({ message }) {
           message.getAllRecipients().map((recipient, i) => <li key={i}>{RECIPIENT_TYPE[recipient.recipientType]}: {recipient.displayName}</li>)
         }
       </ul>
-      {mode === "plain" &&
+      {visibleMode === "plain" &&
         <div style={{wordBreak:"break-word"}}>
           <p style={{ margin: 0, fontFamily: "monospace", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{message.body}</p>
         </div>}
-      {mode === "html" &&
+      {visibleMode === "html" &&
         <iframe
-          srcDoc={`<base target="_blank">${message.bodyHTML}`}
+          srcDoc={`<base target="_blank">${bodyHTML}`}
           style={{ width: "100%", height: iframeHeight, border: "none", background: "white", marginTop: "1em" }}
           title="Message Preview"
           onLoad={e => setIframeHeight(e.currentTarget.contentDocument?.documentElement.scrollHeight||800)}
           sandbox="allow-popups"
         />}
-      {mode === "html-source" &&
+      {visibleMode === "html-source" &&
         <div style={{wordBreak:"break-word"}}>
-          <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}><code>{message.bodyHTML}</code></pre>
+          <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}><code>{bodyHTML}</code></pre>
         </div>
       }
-      {mode === "props" &&
+      {visibleMode === "props" &&
         <div style={{wordBreak:"break-word"}}>
           <dl style={{ fontFamily: "monospace" }}>
             {Object.entries(props).map(([key, value]) => (
@@ -74,7 +79,7 @@ export function MessageView({ message }) {
           </dl>
         </div>
       }
-      { mode === "attach" &&
+      { visibleMode === "attach" &&
         <AttachmentView message={message} />
       }
     </div>
